@@ -1,11 +1,20 @@
 import { createServer } from "node:http";
 import { addReport, InvalidReport, recentReports } from "./conditions.js";
+import { readConfig } from "./config.js";
 import { badRequest, json, notFound, readJson } from "./http.js";
+import { clientKey, RateLimiter } from "./rateLimit.js";
 import { findTrail, loadTrails, summarize, trailsNear } from "./trails.js";
 
-const PORT = Number(process.env.PORT ?? 3000);
+const config = readConfig();
+const limiter = new RateLimiter(config.rateLimit, config.rateWindowMs);
+setInterval(() => limiter.prune(), config.rateWindowMs).unref();
 
 const server = createServer(async (req, res) => {
+  const key = clientKey(req);
+  if (!config.unlimitedKeys.has(key) && !limiter.take(key).allowed) {
+    return json(res, 429, { error: "rate_limited" });
+  }
+
   const url = new URL(req.url ?? "/", `http://${req.headers.host}`);
   const parts = url.pathname.split("/").filter(Boolean);
 
@@ -40,4 +49,4 @@ const server = createServer(async (req, res) => {
   notFound(res);
 });
 
-server.listen(PORT, () => console.log(`trailhead listening on ${PORT}`));
+server.listen(config.port, () => console.log(`trailhead listening on ${config.port}`));

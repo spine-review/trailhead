@@ -2,6 +2,10 @@
 
 All responses are JSON. Errors have an `error` code and, for `bad_request`, a `message`.
 
+## Rate limits
+
+Each client may make 60 requests a minute (`RATE_LIMIT` and `RATE_WINDOW_SECONDS` change it). A client is its `X-API-Key` header when it sends one, and otherwise its address. Past the limit, requests get `429 rate_limited` until the minute is up. Keys listed in `UNLIMITED_KEYS`, such as `key:healthcheck`, are never limited.
+
 ## Trails
 
 ### `GET /trails`
