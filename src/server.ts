@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import { addReport, InvalidReport, recentReports } from "./conditions.js";
 import { readConfig } from "./config.js";
 import { badRequest, json, notFound, readJson } from "./http.js";
-import { clientKey, RateLimiter } from "./rateLimit.js";
+import { clientKey, RateLimiter, writeRateLimitHeaders } from "./rateLimit.js";
 import { findTrail, loadTrails, summarize, trailsNear } from "./trails.js";
 
 const config = readConfig();
@@ -11,8 +11,10 @@ setInterval(() => limiter.prune(), config.rateWindowMs).unref();
 
 const server = createServer(async (req, res) => {
   const key = clientKey(req);
-  if (!config.unlimitedKeys.has(key) && !limiter.take(key).allowed) {
-    return json(res, 429, { error: "rate_limited" });
+  if (!config.unlimitedKeys.has(key)) {
+    const decision = limiter.take(key);
+    writeRateLimitHeaders(res, limiter.limit, decision);
+    if (!decision.allowed) return json(res, 429, { error: "rate_limited" });
   }
 
   const url = new URL(req.url ?? "/", `http://${req.headers.host}`);
