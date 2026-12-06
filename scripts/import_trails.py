@@ -3,7 +3,8 @@
     python3 scripts/import_trails.py exports/trails.csv > data/trails.json
 
 The export has one row per route point: trail_id, name, park, difficulty,
-seq, lat, lon. Points are ordered by seq within each trail.
+seq, lat, lon and, since the 2026 export, ele in metres (blank when the
+survey has none). Points are ordered by seq within each trail.
 """
 
 import csv
@@ -12,6 +13,15 @@ import sys
 from collections import defaultdict
 
 DIFFICULTIES = {"E": "easy", "M": "moderate", "H": "hard"}
+
+
+def point(row):
+    """One route point; ele only when the export has it."""
+    out = {"lat": float(row["lat"]), "lon": float(row["lon"])}
+    ele = (row.get("ele") or "").strip()
+    if ele:
+        out["ele"] = round(float(ele), 1)
+    return out
 
 
 def read_points(path):
@@ -29,9 +39,7 @@ def read_points(path):
                     "difficulty": DIFFICULTIES[row["difficulty"].strip()],
                 },
             )
-            routes[trail_id].append(
-                (int(row["seq"]), {"lat": float(row["lat"]), "lon": float(row["lon"])})
-            )
+            routes[trail_id].append((int(row["seq"]), point(row)))
     return trails, routes
 
 

@@ -9,8 +9,10 @@ All responses are JSON. Errors have an `error` code and, for `bad_request`, a `m
 Every trail, as summaries. With `lat` and `lon`, only trails whose trailhead is within `radiusKm` (default 25) of that point, nearest first.
 
 ```json
-[{ "id": "eagle-ridge", "name": "Eagle Ridge Loop", "park": "Cedar Hills", "difficulty": "moderate", "start": { "lat": 45.51, "lon": -122.71 }, "lengthKm": 6.4 }]
+[{ "id": "eagle-ridge", "name": "Eagle Ridge Loop", "park": "Cedar Hills", "difficulty": "moderate", "start": { "lat": 45.51, "lon": -122.71 }, "lengthKm": 6.4, "gainM": 312 }]
 ```
+
+`gainM` is the total climb in metres, or `null` for a trail whose route has no elevations.
 
 ### `GET /trails/:id`
 

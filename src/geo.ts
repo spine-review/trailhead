@@ -1,7 +1,8 @@
-/** A point on the globe, in degrees. */
+/** A point on the globe, in degrees, with its elevation in metres when known. */
 export interface Point {
   lat: number;
   lon: number;
+  ele?: number;
 }
 
 const EARTH_RADIUS_KM = 6371;
@@ -27,6 +28,32 @@ export function pathLengthKm(points: Point[]): number {
     total += distanceKm(points[i - 1], points[i]);
   }
   return total;
+}
+
+/**
+ * The total climb along a path, in metres: the sum of every rise, ignoring
+ * descents. Rises smaller than `noiseM` are skipped, since GPS elevation jitters
+ * by a few metres and would otherwise add up to a climb that isn't there.
+ * Points without an elevation are skipped too.
+ */
+export function elevationGainM(points: Point[], noiseM = 3): number {
+  let gain = 0;
+  let last: number | undefined;
+  for (const point of points) {
+    if (point.ele === undefined) continue;
+    if (last === undefined) {
+      last = point.ele;
+      continue;
+    }
+    const rise = point.ele - last;
+    if (rise >= noiseM) {
+      gain += rise;
+      last = point.ele;
+    } else if (rise < 0) {
+      last = point.ele;
+    }
+  }
+  return Math.round(gain);
 }
 
 /** Rounds a distance for display: one decimal place. */

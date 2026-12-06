@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { distanceKm, pathLengthKm, roundKm, type Point } from "./geo.js";
+import { distanceKm, elevationGainM, pathLengthKm, roundKm, type Point } from "./geo.js";
 
 export type Difficulty = "easy" | "moderate" | "hard";
 
@@ -22,6 +22,8 @@ export interface TrailSummary {
   difficulty: Difficulty;
   start: Point;
   lengthKm: number;
+  /** Total climb, or null when the route has no elevations. */
+  gainM: number | null;
 }
 
 let trails: Trail[] | undefined;
@@ -39,6 +41,7 @@ export function summarize(trail: Trail): TrailSummary {
     difficulty: trail.difficulty,
     start: trail.start,
     lengthKm: roundKm(pathLengthKm(trail.route)),
+    gainM: trail.route.some((point) => point.ele !== undefined) ? elevationGainM(trail.route) : null,
   };
 }
 
