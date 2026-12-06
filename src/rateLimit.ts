@@ -1,4 +1,4 @@
-import type { IncomingMessage } from "node:http";
+import type { IncomingMessage, ServerResponse } from "node:http";
 
 /** Where a client stands in the current window. */
 export interface Decision {
@@ -22,7 +22,7 @@ export class RateLimiter {
   private readonly windows = new Map<string, Window>();
 
   constructor(
-    private readonly limit: number,
+    readonly limit: number,
     private readonly windowMs: number,
     private readonly now: () => number = Date.now,
   ) {}
@@ -62,4 +62,21 @@ export function clientKey(req: IncomingMessage): string {
   const forwarded = req.headers["x-forwarded-for"];
   const first = (Array.isArray(forwarded) ? forwarded[0] : forwarded)?.split(",")[0]?.trim();
   return `ip:${first || req.socket.remoteAddress || "unknown"}`;
+}
+
+/**
+ * Tells the client where it stands, as GitHub's and IETF's draft headers do, so it
+ * can slow down before it's refused. A refused request also says when to retry.
+ */
+export function writeRateLimitHeaders(
+  res: ServerResponse,
+  limit: number,
+  decision: Decision,
+  now = Date.now(),
+): void {
+  const resetSeconds = Math.max(0, Math.ceil((decision.resetAt - now) / 1000));
+  res.setHeader("RateLimit-Limit", limit);
+  res.setHeader("RateLimit-Remaining", decision.remaining);
+  res.setHeader("RateLimit-Reset", resetSeconds);
+  if (!decision.allowed) res.setHeader("Retry-After", resetSeconds);
 }

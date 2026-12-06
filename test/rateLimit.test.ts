@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import type { IncomingMessage } from "node:http";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import { test } from "node:test";
-import { clientKey, RateLimiter } from "../src/rateLimit.js";
+import { clientKey, RateLimiter, writeRateLimitHeaders } from "../src/rateLimit.js";
 
 test("a client gets its limit, then is refused until the window resets", () => {
   let now = 0;
@@ -32,4 +32,14 @@ test("an API key names the client before its address", () => {
   assert.equal(clientKey(request({ "x-api-key": "abc" })), "key:abc");
   assert.equal(clientKey(request({ "x-forwarded-for": "203.0.113.7, 10.0.0.2" })), "ip:203.0.113.7");
   assert.equal(clientKey(request({})), "ip:10.0.0.1");
+});
+
+test("headers say what's left, and a refusal says when to retry", () => {
+  const headers = new Map<string, unknown>();
+  const res = { setHeader: (name: string, value: unknown) => headers.set(name, value) } as unknown as ServerResponse;
+  writeRateLimitHeaders(res, 60, { allowed: false, remaining: 0, resetAt: 30_500 }, 1_000);
+  assert.equal(headers.get("RateLimit-Limit"), 60);
+  assert.equal(headers.get("RateLimit-Remaining"), 0);
+  assert.equal(headers.get("RateLimit-Reset"), 30);
+  assert.equal(headers.get("Retry-After"), 30);
 });
