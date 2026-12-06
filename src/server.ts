@@ -5,6 +5,16 @@ import { findTrail, loadTrails, summarize, trailsNear } from "./trails.js";
 
 const PORT = Number(process.env.PORT ?? 3000);
 
+/**
+ * A query parameter as a coordinate. Number("") is 0 and Number("abc") is NaN,
+ * which used to search from the Gulf of Guinea or match nothing, with a 200.
+ */
+function coordinate(raw: string | null): number | undefined {
+  if (raw === null || raw.trim() === "") return undefined;
+  const value = Number(raw);
+  return Number.isFinite(value) ? value : undefined;
+}
+
 const server = createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", `http://${req.headers.host}`);
   const parts = url.pathname.split("/").filter(Boolean);
@@ -12,10 +22,20 @@ const server = createServer(async (req, res) => {
   if (req.method === "GET" && url.pathname === "/trails") {
     const lat = url.searchParams.get("lat");
     const lon = url.searchParams.get("lon");
-    if (lat !== null && lon !== null) {
+    if (lat !== null || lon !== null) {
+      const point = { lat: coordinate(lat), lon: coordinate(lon) };
       const radiusKm = Number(url.searchParams.get("radiusKm") ?? 25);
-      const near = trailsNear({ lat: Number(lat), lon: Number(lon) }, radiusKm);
-      return json(res, 200, near.map(summarize));
+      if (point.lat === undefined || point.lon === undefined) {
+        return badRequest(res, "lat and lon must both be numbers");
+      }
+      const from = { lat: point.lat, lon: point.lon };
+      if (Math.abs(from.lat) > 90 || Math.abs(from.lon) > 180) {
+        return badRequest(res, "lat must be within ±90 and lon within ±180");
+      }
+      if (!(radiusKm > 0 && radiusKm <= 200)) {
+        return badRequest(res, "radiusKm must be more than 0 and at most 200");
+      }
+      return json(res, 200, trailsNear(from, radiusKm).map(summarize));
     }
     return json(res, 200, loadTrails().map(summarize));
   }
